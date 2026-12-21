@@ -1,0 +1,19 @@
+# DEMO ONLY: lets the bot's own messages through in #bridge-demo for the video.
+# Do not enable this in the real bridge. Keep allow_bot_messages = false there.
+
+[bot]
+token_env = "DISCORD_BRIDGE_TOKEN"
+allowed_user_ids = [975400841328615516]
+allowed_channel_ids = [1584582010599374928]
+demo_channel_ids = [1584582010599374928]
+allow_bot_messages = true
+prefix = "!"
+
+[claude]
+app_name = "Claude"
+timeout_sec = 5
+poll_sec = 0.05
+stable_polls = 2
+
+[cua]
+binary = "/Users/johnglenn/claude-discord-bridge/tests/fake_cua.py"

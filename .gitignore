@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+config.toml
+bridge.db
+bridge.db-*
+.env
+.claude-bridge.env
