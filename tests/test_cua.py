@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -30,8 +31,10 @@ class CuaClientTests(unittest.TestCase):
         windows = client.list_windows(on_screen_only=True)
         self.assertEqual(len(windows), 1)
         args = (tmp / "args.txt").read_text().splitlines()
-        self.assertIn("--on-screen-only", args)
-        self.assertNotIn("True", args)
+        payload = json.loads(args[-1])
+        self.assertTrue(payload["on_screen_only"])
+        self.assertNotIn("--on-screen-only", "\n".join(args))
+        self.assertNotIn("True", "\n".join(args))
 
     def test_omits_false_booleans(self):
         script, tmp = self._fake(
@@ -45,8 +48,11 @@ class CuaClientTests(unittest.TestCase):
         os.environ["ARGS_FILE"] = str(tmp / "args.txt")
         client.get_window_state(1, 2)
         args = (tmp / "args.txt").read_text().splitlines()
-        self.assertNotIn("--include-screenshot", args)
-        self.assertNotIn("False", args)
+        payload = json.loads(args[-1])
+        self.assertEqual(payload["pid"], 1)
+        self.assertEqual(payload["window_id"], 2)
+        self.assertNotIn("include_screenshot", payload)
+        self.assertNotIn("False", "\n".join(args))
 
     def test_permission_pending_maps_to_permission_denied(self):
         script, _ = self._fake(

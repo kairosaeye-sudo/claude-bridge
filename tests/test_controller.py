@@ -8,6 +8,8 @@ from bridge.controller import (
     Element,
     _find_input,
     _find_button,
+    _assistant_reply,
+    _element_from_raw,
 )
 
 
@@ -69,6 +71,72 @@ class ControllerTests(unittest.TestCase):
             Element(2, "t2", "textare", "Message", "", (), {"w": 800, "h": 80}, 0),
         ]
         self.assertEqual(_find_input(elements).index, 2)
+
+    def test_assistant_reply_prefers_heading_over_page_chrome(self):
+        elements = [
+            el(
+                1,
+                "statictext",
+                "John’s MacBook Air, Connected\nComputer actions available",
+                "John’s MacBook Air, Connected\nComputer actions available",
+                parent=0,
+                h=40,
+            ),
+            el(
+                2,
+                "heading",
+                "Claude responded: TOOL-OK",
+                "Claude responded: TOOL-OK",
+                parent=1,
+                h=20,
+            ),
+        ]
+        self.assertEqual(
+            _assistant_reply(
+                [_element_from_raw(e) for e in elements],
+                set(),
+                "Reply with exactly: TOOL-OK",
+            ),
+            "TOOL-OK",
+        )
+
+    def test_assistant_reply_uses_newest_heading(self):
+        elements = [
+            el(1, "heading", "Claude responded: TOOL-OK-4", "Claude responded: TOOL-OK-4"),
+            el(2, "heading", "Claude responded: TOOL-OK-5", "Claude responded: TOOL-OK-5"),
+        ]
+        self.assertEqual(
+            _assistant_reply(
+                [_element_from_raw(e) for e in elements],
+                set(),
+                "Reply with exactly: TOOL-OK-5",
+            ),
+            "TOOL-OK-5",
+        )
+
+    def test_ask_returns_short_reply(self):
+        states = [
+            state([el(1, "textare", "Message", "", parent=0, h=80)]),
+            state(
+                [
+                    el(1, "textare", "Message", "2+2?", parent=0, h=80),
+                    el(2, "heading", "Claude responded: 4", "Claude responded: 4"),
+                ],
+                "s00000003",
+            ),
+            state(
+                [
+                    el(1, "textare", "Message", "2+2?", parent=0, h=80),
+                    el(2, "heading", "Claude responded: 4", "Claude responded: 4"),
+                ],
+                "s00000004",
+            ),
+        ]
+        cua = FakeCua(states)
+        ctrl = ClaudeAppController(
+            cua, poll_sec=0.001, stable_polls=2, timeout_sec=2
+        )
+        self.assertEqual(ctrl.ask("2+2?"), "4")
 
     def test_ask_types_presses_enter_and_returns_stable_reply(self):
         states = [

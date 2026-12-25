@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+import uuid
 from dataclasses import dataclass
 from typing import Any, Iterable, Protocol
 
@@ -20,6 +21,7 @@ class CuaLike(Protocol):
         include_screenshot: bool = False,
         max_elements: int = 400,
         max_depth: int = 20,
+        session: str | None = None,
     ) -> dict[str, Any]: ...
     def click(
         self,
@@ -31,6 +33,7 @@ class CuaLike(Protocol):
         snapshot_id: str | None = None,
         x: int | None = None,
         y: int | None = None,
+        session: str | None = None,
     ) -> dict[str, Any]: ...
     def type_text(
         self,
@@ -41,6 +44,8 @@ class CuaLike(Protocol):
         element_token: str | None = None,
         element_index: int | None = None,
         snapshot_id: str | None = None,
+        session: str | None = None,
+        delivery_mode: str | None = None,
     ) -> dict[str, Any]: ...
     def press_key(
         self,
@@ -52,6 +57,7 @@ class CuaLike(Protocol):
         element_token: str | None = None,
         element_index: int | None = None,
         snapshot_id: str | None = None,
+        session: str | None = None,
     ) -> dict[str, Any]: ...
 
 
@@ -94,6 +100,73 @@ def _as_int(value: Any, default: int = 0) -> int:
         return int(value)
     except (TypeError, ValueError):
         return default
+
+
+def _new_session() -> str:
+    return f"bridge-{uuid.uuid4().hex}"
+
+
+ASSISTANT_PREFIXES = ("claude responded:", "claude:", "assistant:")
+
+
+def _assistant_reply(
+    elements: Iterable[Element],
+    base_texts: set[str],
+    prompt: str,
+) -> str:
+    """Return the assistant turn, not page chrome or the user's message."""
+    headings: list[str] = []
+    for el in elements:
+        for text in (el.text, el.label):
+            clean = (text or "").strip()
+            if not clean:
+                continue
+            low = clean.lower()
+            for prefix in ASSISTANT_PREFIXES:
+                if low.startswith(prefix):
+                    content = clean[len(prefix):].strip()
+                    if content:
+                        headings.append(content)
+                    break
+
+    if headings:
+        # Claude keeps the full transcript in the accessibility tree, so
+        # only the newest assistant heading belongs to this request.
+        return headings[-1]
+
+    # Fallback for UIs that do not expose a "Claude responded:" heading.
+    # Ignore the composer label, status chrome, and the user's own turn.
+    chrome_markers = (
+        "computer actions available",
+        "john’s macbook air",
+        "claude is ai and can make mistakes",
+        "write your prompt to claude",
+        "model:",
+        "permission mode:",
+        "use the up and down arrow keys",
+        "notifications",
+    )
+    groups: dict[int | None, list[str]] = {}
+    for el in elements:
+        text = el.text or el.label or ""
+        clean = text.strip()
+        if not clean or len(clean) < 20:
+            continue
+        if clean == prompt or clean.startswith("you said:"):
+            continue
+        low = clean.lower()
+        if any(marker in low for marker in chrome_markers):
+            continue
+        if clean in base_texts:
+            continue
+        groups.setdefault(el.parent_index, []).append(clean)
+
+    candidates = [
+        "\n".join(dict.fromkeys(group))
+        for group in groups.values()
+        if any(group)
+    ]
+    return max(candidates, key=len) if candidates else ""
 
 
 def _window_from_raw(raw: dict[str, Any]) -> Window:
@@ -215,8 +288,10 @@ class ClaudeAppController:
         windows = self.cua.list_windows(on_screen_only=False)
         return _choose_window(windows, self.app_name)
 
-    def _state(self, win: Window) -> dict[str, Any]:
-        state = self.cua.get_window_state(win.pid, win.window_id)
+    def _state(self, win: Window, session: str | None = None) -> dict[str, Any]:
+        state = self.cua.get_window_state(
+            win.pid, win.window_id, session=session
+        )
         if state.get("degraded_reason") or not state.get("elements"):
             raise ControllerError(
                 "Claude's accessibility tree is empty or degraded: "
@@ -227,7 +302,8 @@ class ClaudeAppController:
     # -- actions ---------------------------------------------------------
     def new_chat(self) -> str:
         win = self.window()
-        state = self._state(win)
+        session = _new_session()
+        state = self._state(win, session)
         elements = _elements(state)
 
         candidates = _find_button(
@@ -239,6 +315,7 @@ class ClaudeAppController:
                 win.pid,
                 win.window_id,
                 element_token=candidates.token,
+                session=session,
             )
             return "Started a new chat."
 
@@ -248,23 +325,33 @@ class ClaudeAppController:
             win.window_id,
             "n",
             modifiers=["cmd"],
+            session=session,
         )
         return "Sent Command+N; if that did not start a chat, click New chat manually."
 
     def stop(self) -> str:
         win = self.window()
-        state = self._state(win)
+        session = _new_session()
+        state = self._state(win, session)
         elements = _elements(state)
         stop = _find_button(elements, ("stop generating", "stop response", "stop"))
         if stop is not None and stop.token:
-            self.cua.click(win.pid, win.window_id, element_token=stop.token)
+            self.cua.click(
+                win.pid,
+                win.window_id,
+                element_token=stop.token,
+                session=session,
+            )
             return "Stopped generation."
-        self.cua.press_key(win.pid, win.window_id, "escape")
+        self.cua.press_key(
+            win.pid, win.window_id, "escape", session=session
+        )
         return "Sent Escape; if generation continued, click Stop manually."
 
     def status(self) -> dict[str, Any]:
         win = self.window()
-        state = self._state(win)
+        session = _new_session()
+        state = self._state(win, session)
         elements = _elements(state)
         stop = _find_button(elements, ("stop generating", "stop response", "stop"))
         return {
@@ -281,7 +368,8 @@ class ClaudeAppController:
             raise ControllerError("Empty prompt.")
 
         win = self.window()
-        base_state = self._state(win)
+        session = _new_session()
+        base_state = self._state(win, session)
         base_elements = _elements(base_state)
         base_texts = {el.text for el in base_elements if len(el.text) >= 20}
 
@@ -299,11 +387,18 @@ class ClaudeAppController:
             win.window_id,
             prompt,
             element_token=target.token,
+            session=session,
+            delivery_mode="foreground",
         )
 
         # Enter sends in Claude's composer. If the composer has a explicit
         # Send button, Enter still works; this keeps the action count low.
-        self.cua.press_key(win.pid, win.window_id, "return")
+        self.cua.press_key(
+            win.pid,
+            win.window_id,
+            "return",
+            session=session,
+        )
 
         deadline = time.monotonic() + self.timeout_sec
         last_reply = ""
@@ -311,29 +406,10 @@ class ClaudeAppController:
 
         while time.monotonic() < deadline:
             time.sleep(self.poll_sec)
-            state = self._state(win)
+            state = self._state(win, session)
             elements = _elements(state)
 
-            new_elements = [
-                el
-                for el in elements
-                if el.text
-                and len(el.text) >= 20
-                and el.text not in base_texts
-                and el.text != prompt
-            ]
-            # Group by parent so a reply split into several text nodes is
-            # assembled instead of returning just the longest fragment.
-            groups: dict[int | None, list[Element]] = {}
-            for el in new_elements:
-                groups.setdefault(el.parent_index, []).append(el)
-            candidates = [
-                "\n".join(dict.fromkeys(g.text for g in group if g.text))
-                for group in groups.values()
-                if any(g.text for g in group)
-            ]
-            candidates = [c for c in candidates if len(c) >= 20]
-            reply = max(candidates, key=len) if candidates else ""
+            reply = _assistant_reply(elements, base_texts, prompt)
 
             stop = _find_button(elements, ("stop generating", "stop response", "stop"))
             generating = stop is not None and bool(stop.token)
@@ -346,7 +422,7 @@ class ClaudeAppController:
                 stable = 0
                 last_reply = reply
 
-            if stable >= self.stable_polls and len(last_reply) >= 20:
+            if stable >= self.stable_polls and last_reply.strip():
                 return last_reply
 
         raise ControllerError(

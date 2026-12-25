@@ -52,7 +52,15 @@ def main() -> int:
         print("usage: fake_cua.py call <tool> [flags]", file=sys.stderr)
         return 2
     cmd = sys.argv[2]
-    args = sys.argv[3:]
+    raw_args = sys.argv[3] if len(sys.argv) > 3 else ""
+    if raw_args.startswith("{"):
+        try:
+            payload = json.loads(raw_args)
+        except json.JSONDecodeError:
+            payload = {}
+    else:
+        payload = {}
+    args = [raw_args] if raw_args else []
     if cmd == "list_windows":
         print(json.dumps({"windows": [{
             "window_id": 11,
@@ -97,18 +105,18 @@ def main() -> int:
         return 0
 
     if cmd == "click":
-        (state_dir / "click.txt").write_text(" ".join(args))
+        (state_dir / "click.txt").write_text(json.dumps(payload))
         print(json.dumps({"effect": "confirmed"}))
         return 0
 
     if cmd == "type_text":
-        value = args[args.index("--text") + 1] if "--text" in args else ""
+        value = payload.get("text", "")
         (state_dir / "prompt.txt").write_text(value)
         print(json.dumps({"effect": "confirmed"}))
         return 0
 
     if cmd == "press_key":
-        key = args[args.index("--key") + 1] if "--key" in args else ""
+        key = payload.get("key", "")
         (state_dir / "key.txt").write_text(key)
         print(json.dumps({"effect": "confirmed"}))
         return 0

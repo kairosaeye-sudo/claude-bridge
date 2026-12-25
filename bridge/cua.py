@@ -69,15 +69,15 @@ class CuaClient:
         if tool not in ("status", "stop"):
             self.ensure_daemon()
         cmd = [self.binary, "call", tool]
+        payload = {}
         for key, value in kwargs.items():
             if value is None:
                 continue
-            flag = _flag(key)
-            if isinstance(value, bool):
-                if value:
-                    cmd.append(flag)
+            if isinstance(value, bool) and not value:
                 continue
-            cmd.extend([flag, str(value)])
+            payload[key] = value
+        if payload:
+            cmd.append(json.dumps(payload, separators=(",", ":")))
 
         try:
             proc = subprocess.run(
@@ -131,15 +131,19 @@ class CuaClient:
         include_screenshot: bool = False,
         max_elements: int = 400,
         max_depth: int = 20,
+        session: str | None = None,
     ) -> dict[str, Any]:
-        return self.call(
-            "get_window_state",
-            pid=pid,
-            window_id=window_id,
-            include_screenshot=include_screenshot,
-            max_elements=max_elements,
-            max_depth=max_depth,
-        )
+        kwargs: dict[str, Any] = {
+            "pid": pid,
+            "window_id": window_id,
+            "include_screenshot": include_screenshot,
+            "max_elements": max_elements,
+            "max_depth": max_depth,
+            "tree_format": "elements",
+        }
+        if session:
+            kwargs["session"] = session
+        return self.call("get_window_state", **kwargs)
 
     def click(
         self,
@@ -151,6 +155,7 @@ class CuaClient:
         snapshot_id: str | None = None,
         x: int | None = None,
         y: int | None = None,
+        session: str | None = None,
     ) -> dict[str, Any]:
         kwargs: dict[str, Any] = {"pid": pid, "window_id": window_id}
         if element_token is not None:
@@ -161,6 +166,8 @@ class CuaClient:
         else:
             kwargs["x"] = x
             kwargs["y"] = y
+        if session:
+            kwargs["session"] = session
         return self.call("click", **kwargs)
 
     def type_text(
@@ -172,6 +179,8 @@ class CuaClient:
         element_token: str | None = None,
         element_index: int | None = None,
         snapshot_id: str | None = None,
+        session: str | None = None,
+        delivery_mode: str | None = None,
     ) -> dict[str, Any]:
         kwargs: dict[str, Any] = {
             "pid": pid,
@@ -183,6 +192,10 @@ class CuaClient:
         elif element_index is not None:
             kwargs["element_index"] = element_index
             kwargs["snapshot_id"] = snapshot_id
+        if session:
+            kwargs["session"] = session
+        if delivery_mode:
+            kwargs["delivery_mode"] = delivery_mode
         return self.call("type_text", **kwargs)
 
     def press_key(
@@ -195,6 +208,7 @@ class CuaClient:
         element_token: str | None = None,
         element_index: int | None = None,
         snapshot_id: str | None = None,
+        session: str | None = None,
     ) -> dict[str, Any]:
         kwargs: dict[str, Any] = {"pid": pid, "window_id": window_id, "key": key}
         if modifiers:
@@ -204,4 +218,6 @@ class CuaClient:
         elif element_index is not None:
             kwargs["element_index"] = element_index
             kwargs["snapshot_id"] = snapshot_id
+        if session:
+            kwargs["session"] = session
         return self.call("press_key", **kwargs)

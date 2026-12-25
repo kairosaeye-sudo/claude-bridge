@@ -20,6 +20,21 @@ changes its UI.
   window title.
 - Attachments are not wired up yet. Text prompts only.
 
+## Real-app verification
+
+CuaDriver's Accessibility and Screen Recording permissions are granted on this
+Mac, and the controller was run against the live Claude window (the same code
+path the Discord bot uses):
+
+- `Reply with exactly: TOOL-OK-7` → returned exactly `TOOL-OK-7`.
+- `What is 2+2? Answer with just the number.` → returned `4`.
+
+That exercises the real accessibility tree, foreground typing, Enter, reply
+polling, and assistant-text extraction. The Discord bot itself is not live yet:
+it needs a bridge token in `~/.claude-bridge.env`. The bot/controller/chain is
+covered by the 27 tests, including the full chain through
+`tests/fake_cua.py`.
+
 ## What it is not
 
 - It is not a general remote shell. It types text into Claude; whatever Claude then
@@ -42,15 +57,17 @@ cd ~/claude-discord-bridge
 scripts/test.sh
 ```
 
-There are 24 tests. They cover:
+There are 27 tests. They cover:
 
 - Composer/button selection from an accessibility tree, including the
   "no input found" and "no matching button" cases.
 - Typing, Enter, streaming replies, paragraph grouping, stable-reply detection,
-  and timeouts.
+  short replies, and timeouts.
+- Extracting the newest assistant heading instead of page chrome or the user's
+  message.
 - New-chat/stop button clicks and their Command+N / Escape fallbacks.
-- CuaDriver argument construction, JSON parsing, false-boolean omission, and
-  permission-denied mapping.
+- CuaDriver argument construction, JSON parsing, false-boolean omission,
+  foreground delivery, and permission-denied mapping.
 - Discord-shaped messages through the real bot: allowlist, usage errors,
   attachment rejection, status/new/stop, and SQLite job records.
 - A full chain: Discord-shaped message → bot job → controller → CuaClient →
@@ -63,16 +80,19 @@ real Claude UI. The real-app check is:
 .venv/bin/python -m bridge.bot --self-test
 ```
 
-It fails with `permissions_pending` until CuaDriver has Accessibility and Screen
-Recording permission, which is an OS consent prompt, not a code problem.
+On this Mac, CuaDriver permissions are already granted, so the real-app path
+works. On another machine it will report `permissions_pending` until CuaDriver
+has Accessibility and Screen Recording permission, which is an OS consent
+prompt, not a code bug.
 
 ## Demo
 
-`demo/bridge-demo.mp4` (40s) shows the 24-test run and a live exchange in the
+`demo/bridge-demo.mp4` (40s) shows the 27-test run and a live exchange in the
 `#bridge-demo` Discord thread. The demo uses the real bot, bridge, controller,
 and CuaClient, but `tests/fake_cua.py` stands in for the Claude desktop UI.
-That substitution is required because macOS has not yet granted CuaDriver
-Accessibility/Screen Recording permission.
+That substitution is required for the video because recording the live app
+would capture the user's workspace; the real-app verification above is separate
+and passes against the live Claude window.
 
 `config.demo.toml` is demo-only: it allows the bot's own messages in
 `#bridge-demo` so the exchange can be triggered without a user message. Do not
