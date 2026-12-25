@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 
-DEFAULT_BINARY = "/Users/johnglenn/.local/bin/cua-driver"
+DEFAULT_BINARY = str(Path.home() / ".local/bin/cua-driver")
 
 
 class CuaError(RuntimeError):
