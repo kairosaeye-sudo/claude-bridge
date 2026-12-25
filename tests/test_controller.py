@@ -9,6 +9,7 @@ from bridge.controller import (
     _find_input,
     _find_button,
     _assistant_reply,
+    _choose_window,
     _element_from_raw,
 )
 
@@ -71,6 +72,45 @@ class ControllerTests(unittest.TestCase):
             Element(2, "t2", "textare", "Message", "", (), {"w": 800, "h": 80}, 0),
         ]
         self.assertEqual(_find_input(elements).index, 2)
+
+    def test_choose_window_prefers_project_title(self):
+        windows = [
+            {
+                "window_id": 1,
+                "pid": 10,
+                "app_name": "Claude",
+                "title": "Old chat — Claude",
+                "z_index": 9,
+                "is_on_screen": True,
+                "bounds": {},
+            },
+            {
+                "window_id": 2,
+                "pid": 10,
+                "app_name": "Claude",
+                "title": "Kairos Bridge — Claude",
+                "z_index": 1,
+                "is_on_screen": True,
+                "bounds": {},
+            },
+        ]
+        win = _choose_window(windows, "Claude", "Kairos Bridge")
+        self.assertEqual(win.window_id, 2)
+
+    def test_choose_window_rejects_missing_project(self):
+        windows = [
+            {
+                "window_id": 1,
+                "pid": 10,
+                "app_name": "Claude",
+                "title": "Old chat — Claude",
+                "z_index": 9,
+                "is_on_screen": True,
+                "bounds": {},
+            }
+        ]
+        with self.assertRaises(ControllerError):
+            _choose_window(windows, "Claude", "Kairos Bridge")
 
     def test_assistant_reply_prefers_heading_over_page_chrome(self):
         elements = [

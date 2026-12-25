@@ -26,6 +26,7 @@ class BotConfig:
 @dataclass
 class ClaudeConfig:
     app_name: str = "Claude"
+    project_name: str = ""
     timeout_sec: float = 900
     poll_sec: float = 2.0
     stable_polls: int = 3
@@ -87,6 +88,7 @@ def load_config(path: str | Path | None = None, *, require_token: bool = True) -
         ),
         claude=ClaudeConfig(
             app_name=str(claude_raw.get("app_name") or "Claude"),
+            project_name=str(claude_raw.get("project_name") or ""),
             timeout_sec=float(claude_raw.get("timeout_sec") or 900),
             poll_sec=float(claude_raw.get("poll_sec") or 2),
             stable_polls=int(claude_raw.get("stable_polls") or 3),

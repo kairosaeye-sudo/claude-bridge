@@ -73,7 +73,7 @@ def scene_title(t: float) -> Image.Image:
     text(d, (110, 190), "Claude Discord Bridge", font=font(SANS, 62), fill=TEXT)
     text(d, (112, 270), "Bridge, controller, CuaDriver, Discord — tested end to end", font=font(SANS, 28), fill=MUTED)
     d.rounded_rectangle([110, 340, 430, 400], radius=12, fill=(16, 40, 26), outline=GREEN)
-    text(d, (132, 354), "27/27 TESTS PASSING", font=font(SANS, 24), fill=GREEN)
+    text(d, (132, 354), "29/29 TESTS PASSING", font=font(SANS, 24), fill=GREEN)
     text(d, (110, 440), "The Claude UI in this video is a deterministic mock so the screen", font=font(SANS, 24), fill=AMBER)
     text(d, (110, 478), "doesn't capture your workspace. The real window was verified separately.", font=font(SANS, 24), fill=AMBER)
     text(d, (110, 620), "Full-chain test: Discord-shaped message → bot → controller → CuaClient → mock app → reply",
@@ -85,7 +85,7 @@ def scene_tests(t: float) -> Image.Image:
     img = base()
     d = ImageDraw.Draw(img)
     text(d, (90, 100), "Test suite", font=font(SANS, 40), fill=TEXT)
-    text(d, (92, 155), "scripts/test.sh — 27 tests, including the full bot → mock-Claude chain",
+    text(d, (92, 155), "scripts/test.sh — 29 tests, including the full bot → mock-Claude chain",
          font=font(SANS, 22), fill=MUTED)
 
     x, y, w, h = 90, 210, 1100, 450
@@ -105,7 +105,7 @@ def scene_tests(t: float) -> Image.Image:
         ("test_builds_flags_and_parses_json ... ok", MUTED),
         ("test_permission_pending_maps_to_permission_denied ... ok", MUTED),
         ("...", MUTED),
-        ("Ran 27 tests in 7.004s", TEXT),
+        ("Ran 29 tests in 6.886s", TEXT),
         ("OK", GREEN),
     ]
     yy = y + 74
@@ -163,10 +163,10 @@ def scene_status(t: float) -> Image.Image:
     d.rounded_rectangle([90, 170, 580, 560], radius=14, fill=PANEL, outline=BORDER)
     text(d, (118, 196), "PROVEN", font=font(SANS, 24), fill=GREEN)
     proven = [
-        "27/27 tests pass",
+        "29/29 tests pass",
         "live Discord message → bridge → mock app → reply",
         "allowlist, usage errors, attachment rejection",
-        "CuaClient flags, JSON, real-app replies",
+        "CuaClient flags, JSON, pinned project, real replies",
         "reply chunking and SQLite job records",
     ]
     yy = 250

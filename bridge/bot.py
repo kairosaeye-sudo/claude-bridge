@@ -187,6 +187,7 @@ def main() -> None:
             timeout_sec=config.claude.timeout_sec,
             poll_sec=config.claude.poll_sec,
             stable_polls=config.claude.stable_polls,
+            project_name=config.claude.project_name,
         )
         try:
             print(json.dumps(controller.status(), indent=2))
@@ -208,6 +209,7 @@ def main() -> None:
         timeout_sec=config.claude.timeout_sec,
         poll_sec=config.claude.poll_sec,
         stable_polls=config.claude.stable_polls,
+        project_name=config.claude.project_name,
     )
     store = Store(Path(__file__).resolve().parent.parent / "bridge.db")
     bridge = Bridge(config, controller, store)

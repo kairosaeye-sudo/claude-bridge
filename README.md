@@ -13,8 +13,10 @@ changes its UI.
 
 ## What works now
 
-- `!ask <request>` — send a request to the current Claude chat and return the reply.
-- `!new` — start a new chat in Claude (tries the New chat button, then Command+N).
+- `!ask <request>` — send a request to the pinned Claude project and return the
+  reply.
+- `!new` — start a new chat in the pinned project (tries the New chat button,
+  then Command+N).
 - `!stop` — stop the current generation (tries the Stop button, then Escape).
 - `!status` — whether Claude is running, whether a reply is in progress, and the
   window title.
@@ -28,21 +30,24 @@ path the Discord bot uses):
 
 - `Reply with exactly: TOOL-OK-7` → returned exactly `TOOL-OK-7`.
 - `What is 2+2? Answer with just the number.` → returned `4`.
+- In the `Kairos Bridge` project, `Reply with exactly: PROJECT-OK` →
+  returned exactly `PROJECT-OK`.
 
-That exercises the real accessibility tree, foreground typing, Enter, reply
-polling, and assistant-text extraction. The Discord bot itself is not live yet:
-it needs a bridge token in `~/.claude-bridge.env`. The bot/controller/chain is
-covered by the 27 tests, including the full chain through
-`tests/fake_cua.py`.
+The bridge is pinned to the `Kairos Bridge` project: its window title must
+contain that name, otherwise it refuses to run. That exercises the real
+accessibility tree, foreground typing, Enter, reply polling, and assistant-text
+extraction. The Discord bot itself is not live yet: it needs a bridge token in
+`~/.claude-bridge.env`. The bot/controller/chain is covered by the 29 tests,
+including the full chain through `tests/fake_cua.py`.
 
 ## What it is not
 
 - It is not a general remote shell. It types text into Claude; whatever Claude then
   does (including running tools or commands) is Claude's action, subject to Claude's
   own approvals and your Mac.
-- It does not reliably select a specific Claude **project** yet. It uses the current
-  chat/project. Project selection needs the app's project UI mapped, which changes
-  between versions.
+- When `project_name` is set, it only uses a Claude window whose title contains
+  that project; if no such window is on screen, it refuses instead of falling
+  back to another chat. Leave it empty to use the current Claude window.
 - It is one-at-a-time per Discord channel. A second `!ask` while Claude is busy is
   rejected rather than queued.
 - It needs Accessibility and Screen Recording permission for CuaDriver, and the Mac
@@ -57,10 +62,11 @@ cd ~/claude-discord-bridge
 scripts/test.sh
 ```
 
-There are 27 tests. They cover:
+There are 29 tests. They cover:
 
 - Composer/button selection from an accessibility tree, including the
   "no input found" and "no matching button" cases.
+- Choosing the pinned project window and refusing a missing project.
 - Typing, Enter, streaming replies, paragraph grouping, stable-reply detection,
   short replies, and timeouts.
 - Extracting the newest assistant heading instead of page chrome or the user's
@@ -87,7 +93,7 @@ prompt, not a code bug.
 
 ## Demo
 
-`demo/bridge-demo.mp4` (40s) shows the 27-test run and a live exchange in the
+`demo/bridge-demo.mp4` (40s) shows the 29-test run and a live exchange in the
 `#bridge-demo` Discord thread. The demo uses the real bot, bridge, controller,
 and CuaClient, but `tests/fake_cua.py` stands in for the Claude desktop UI.
 That substitution is required for the video because recording the live app
@@ -170,12 +176,15 @@ prefix = "!"
 
 [claude]
 app_name = "Claude"
+project_name = "Kairos Bridge"   # pinned project; empty = current window
 timeout_sec = 900
 poll_sec = 2
 stable_polls = 3
 ```
 
 Leave `allowed_user_ids` and `allowed_channel_ids` empty to deny all use.
+Set `project_name` when you want the bridge to refuse every Claude window that
+does not belong to that project.
 
 ## Safety model
 

@@ -207,7 +207,11 @@ def _elements(state: dict[str, Any]) -> list[Element]:
 
 
 
-def _choose_window(windows: Iterable[dict[str, Any]], app_name: str) -> Window:
+def _choose_window(
+    windows: Iterable[dict[str, Any]],
+    app_name: str,
+    project_name: str = "",
+) -> Window:
     wanted = app_name.strip().lower()
     raw_matches = [
         w
@@ -223,6 +227,15 @@ def _choose_window(windows: Iterable[dict[str, Any]], app_name: str) -> Window:
     matches = [_window_from_raw(w) for w in raw_matches]
     on_screen = [w for w in matches if w.is_on_screen]
     pool = on_screen or matches
+    if project_name.strip():
+        needle = project_name.strip().lower()
+        projected = [w for w in pool if needle in (w.title or "").lower()]
+        if not projected:
+            raise ControllerError(
+                f"Claude project {project_name!r} not found. "
+                "The bridge is pinned to that project and will not use another window."
+            )
+        pool = projected
     with_z = [w for w in pool if isinstance(w.z_index, int)]
     if with_z:
         return max(with_z, key=lambda w: w.z_index)
@@ -276,17 +289,19 @@ class ClaudeAppController:
         timeout_sec: float = 900,
         poll_sec: float = 2.0,
         stable_polls: int = 3,
+        project_name: str = "",
     ) -> None:
         self.cua = cua
         self.app_name = app_name
         self.timeout_sec = timeout_sec
         self.poll_sec = poll_sec
         self.stable_polls = stable_polls
+        self.project_name = project_name
 
     # -- discovery -----------------------------------------------------
     def window(self) -> Window:
         windows = self.cua.list_windows(on_screen_only=False)
-        return _choose_window(windows, self.app_name)
+        return _choose_window(windows, self.app_name, self.project_name)
 
     def _state(self, win: Window, session: str | None = None) -> dict[str, Any]:
         state = self.cua.get_window_state(
