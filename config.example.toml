@@ -5,8 +5,17 @@ allowed_channel_ids = []
 prefix = "!"
 
 [claude]
-app_name = "Claude"
-project_name = ""
+# "api" = Claude Code CLI with ANTHROPIC_API_KEY (recommended).
+# "ui" = drive the Claude Desktop app through CuaDriver (legacy; does not use API keys).
+runtime = "api"
+project_dir = "/path/to/project"
+api_key_env = "ANTHROPIC_API_KEY"
+claude_bin = "claude"
+permission_mode = "acceptEdits"
 timeout_sec = 900
 poll_sec = 2
 stable_polls = 3
+
+# Desktop-app settings (runtime = "ui"):
+# app_name = "Claude"
+# project_name = ""

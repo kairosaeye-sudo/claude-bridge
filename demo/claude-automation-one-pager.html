@@ -16,8 +16,9 @@
     --accent-2: #6ee7b7;
     --warn: #f0b35b;
   }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #05070a; }
+  @page { size: 13.333in 7.5in; margin: 0; }
+    html, body { margin: 0; padding: 0; background: #0b0d10; }
+    * { box-sizing: border-box; }
   body { font-family: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--text); }
   .slide {
     width: 1920px; height: 1080px; padding: 44px 64px 34px;
@@ -120,7 +121,7 @@
     <section class="left">
       <div class="eyebrow">Local bridge · Discord to Claude</div>
       <h1>Claude<br><span class="thin">Automation Tool</span></h1>
-      <p class="sub">Send a request in Discord. A local bridge drives the Claude desktop app on your Mac, then posts the reply back in the same thread.</p>
+      <p class="sub">Send a request in Discord. The bridge runs Claude Code in a pinned project directory with an Anthropic API key, then posts the reply back in the same thread.</p>
 
       <div class="steps">
         <div class="step">
@@ -133,7 +134,7 @@
         </div>
         <div class="step">
           <div class="num">3</div>
-          <div><h3>Drive Claude</h3><p>CuaDriver reads Claude's accessibility tree, types the request, and presses Enter.</p></div>
+          <div><h3>Run Claude Code</h3><p><code>claude -p --output-format json</code> runs in <code>project_dir</code> with <code>ANTHROPIC_API_KEY</code> in the subprocess environment.</p></div>
         </div>
         <div class="step">
           <div class="num">4</div>
@@ -148,8 +149,8 @@
         <div class="commands">
           <div class="cmd"><code>!ask</code><span>send request</span></div>
           <div class="cmd"><code>!new</code><span>new chat</span></div>
-          <div class="cmd"><code>!stop</code><span>stop generation</span></div>
-          <div class="cmd"><code>!status</code><span>app state</span></div>
+          <div class="cmd"><code>!stop</code><span>API runs finish/time out</span></div>
+          <div class="cmd"><code>!status</code><span>API/project status</span></div>
         </div>
       </div>
 
@@ -159,16 +160,18 @@
           <li>Default deny: allowlisted users and channels only.</li>
           <li>Busy channel gets a rejection, not a concurrent run.</li>
           <li>Every prompt and reply is logged for audit.</li>
-          <li>The bridge does not run shell commands; Claude's own approvals stay the backstop.</li>
+          <li>The API key stays in the subprocess environment, not argv or logs.</li>
+          <li>The project directory is pinned; there is no fallback to another directory.</li>
+          <li>Claude Code's own permissions stay the backstop; default <code>acceptEdits</code>.</li>
         </ul>
       </div>
 
       <div class="card">
         <h2>Status</h2>
-        <div class="status-line"><span class="dot green"></span><span><strong>29/29 tests passing</strong><br>Full bot → controller → CuaClient chain, including a simulated Claude app. The real Claude window was also verified with live replies.</span></div>
-        <div class="status-line" style="margin-top:10px"><span class="dot green"></span><span><strong>Pinned to Kairos Bridge</strong><br>The bridge refuses any Claude window outside that project.</span></div>
-        <div class="status-line" style="margin-top:10px"><span class="dot green"></span><span><strong>Live Discord round trip</strong><br>Real bot and bridge; simulated Claude UI in the demo.</span></div>
-        <div class="status-line" style="margin-top:10px"><span class="dot green"></span><span><strong>Real app: verified</strong><br>Live replies extracted and returned from the Claude window.</span></div>
+        <div class="status-line"><span class="dot green"></span><span><strong>39/39 tests passing</strong><br>Full bot → ClaudeCodeController → fake <code>claude</code> chain, plus UI-mode checks. API key/project/CLI errors are covered.</span></div>
+        <div class="status-line" style="margin-top:10px"><span class="dot green"></span><span><strong>Pinned to project_dir</strong><br>Every API run uses that directory as <code>cwd</code>; no fallback.</span></div>
+        <div class="status-line" style="margin-top:10px"><span class="dot green"></span><span><strong>Bot/API chain verified</strong><br>Fake Claude Code proves the job path; live gateway still needs a bot token.</span></div>
+        <div class="status-line" style="margin-top:10px"><span class="dot green"></span><span><strong>Live API: not run</strong><br>Requires a valid <code>ANTHROPIC_API_KEY</code>; unit-tested with a fake CLI.</span></div>
       </div>
     </aside>
   </main>
@@ -176,7 +179,7 @@
   <footer class="footer">
     <div>Built for Kairos · December 2026 · Local Mac, no cloud relay</div>
     <div class="links">
-      <span class="pill">● 29/29 tests</span>
+      <span class="pill">● 39/39 tests</span>
       <a href="https://github.com/kairosaeye-sudo/claude-bridge">Repository</a>
       <a href="https://github.com/kairosaeye-sudo/claude-bridge/blob/main/README.md">README</a>
     </div>

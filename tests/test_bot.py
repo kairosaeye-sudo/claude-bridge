@@ -8,11 +8,13 @@ from pathlib import Path
 from unittest import mock
 
 from bridge.bot import Bridge, split_reply
+from bridge.claude_code import ClaudeCodeController
 from bridge.config import ClaudeConfig, Config, BotConfig
 from bridge.controller import ClaudeAppController
 from bridge.cua import CuaClient
 from bridge.store import Store
 
+FAKE_CLAUDE = Path(__file__).with_name("fake_claude.py")
 FAKE_CUA = Path(__file__).with_name("fake_cua.py")
 
 
@@ -173,6 +175,50 @@ class BotFlowTests(unittest.TestCase):
         self.assertGreater(len(chunks), 1)
         self.assertEqual(len("\n".join(chunks)), len(text.strip()))
         self.assertTrue(all(len(c) <= 100 for c in chunks))
+
+    def test_full_chain_bot_to_api_claude(self):
+        async def scenario():
+            with tempfile.TemporaryDirectory() as tmp:
+                project = Path(tmp) / "project"
+                project.mkdir()
+                log = Path(tmp) / "calls.jsonl"
+                FAKE_CLAUDE.chmod(0o755)
+                config = Config(
+                    bot=BotConfig(
+                        allowed_user_ids={123},
+                        allowed_channel_ids={456},
+                        prefix="!",
+                    ),
+                    claude=ClaudeConfig(
+                        runtime="api",
+                        project_dir=str(project),
+                        api_key_env="FAKE_API_KEY",
+                        claude_bin=str(FAKE_CLAUDE),
+                        permission_mode="acceptEdits",
+                    ),
+                    path=Path(tmp) / "config.toml",
+                )
+                store = Store(Path(tmp) / "test.db")
+                controller = ClaudeCodeController(
+                    claude_bin=str(FAKE_CLAUDE),
+                    project_dir=str(project),
+                    api_key_env="FAKE_API_KEY",
+                    permission_mode="acceptEdits",
+                    timeout_sec=3,
+                )
+                bridge = Bridge(config, controller, store)
+                msg = FakeMessage("!ask what is 2+2?")
+                with mock.patch.dict(
+                    os.environ,
+                    {"FAKE_API_KEY": "test-key", "FAKE_CLAUDE_LOG": str(log)},
+                ):
+                    await bridge.on_message(msg)
+                return msg.channel.sent, store, log.read_text()
+
+        sent, store, api_log = asyncio.run(scenario())
+        self.assertEqual(sent[-1].content, "Two plus two is four.")
+        self.assertEqual(store.recent(1)[0]["status"], "ok")
+        self.assertIn("--output-format", api_log)
 
     def test_full_chain_bot_to_simulated_claude(self):
         async def scenario():
