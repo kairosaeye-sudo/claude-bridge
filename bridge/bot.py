@@ -9,7 +9,6 @@ from pathlib import Path
 
 import discord
 
-from .claude_code import ClaudeCodeController
 from .config import Config, load_config
 from .controller import ClaudeAppController, ControllerError
 from .cua import CuaClient, PermissionDenied
@@ -109,19 +108,11 @@ class Bridge(discord.Client):
                     await status.edit(content=note)
                 elif kind == "status":
                     info = await asyncio.to_thread(self.controller.status)
-                    lines = [f"Runtime: {info.get('runtime', 'unknown')}"]
-                    if info.get("window"):
-                        lines.append(f"Claude window: {info['window']}")
-                    if info.get("project_dir"):
-                        lines.append(f"Project: {info['project_dir']}")
-                    if info.get("session_id"):
-                        lines.append(f"Session: {info['session_id']}")
-                    if info.get("elements") is not None:
-                        lines.append(f"Accessibility elements: {info['elements']}")
-                    if info.get("busy") is not None:
-                        lines.append(f"Busy: {'yes' if info['busy'] else 'no'}")
-                    if info.get("error"):
-                        lines.append(f"Error: {info['error']}")
+                    lines = [
+                        f"Claude window: {info.get('window')}",
+                        f"Busy: {'yes' if info.get('busy') else 'no'}",
+                        f"Accessibility elements: {info.get('elements')}",
+                    ]
                     note = "\n".join(lines)
                     self.store.finish_job(job_id, status="ok", reply=note)
                     await status.edit(content=note)
@@ -183,25 +174,6 @@ class Bridge(discord.Client):
                 pass
 
 
-def _make_controller(config: Config):
-    if config.claude.runtime == "api":
-        return ClaudeCodeController(
-            claude_bin=config.claude.claude_bin,
-            project_dir=config.claude.project_dir,
-            api_key_env=config.claude.api_key_env,
-            permission_mode=config.claude.permission_mode,
-            timeout_sec=config.claude.timeout_sec,
-        )
-    return ClaudeAppController(
-        CuaClient(binary=config.cua.binary or None),
-        app_name=config.claude.app_name,
-        timeout_sec=config.claude.timeout_sec,
-        poll_sec=config.claude.poll_sec,
-        stable_polls=config.claude.stable_polls,
-        project_name=config.claude.project_name,
-    )
-
-
 def main() -> None:
     logging.basicConfig(
         level=logging.INFO,
@@ -209,14 +181,18 @@ def main() -> None:
     )
     if "--self-test" in sys.argv:
         config = load_config(require_token=False)
-        controller = _make_controller(config)
+        controller = ClaudeAppController(
+            CuaClient(),
+            app_name=config.claude.app_name,
+            timeout_sec=config.claude.timeout_sec,
+            poll_sec=config.claude.poll_sec,
+            stable_polls=config.claude.stable_polls,
+            project_name=config.claude.project_name,
+        )
         try:
-            info = controller.status()
-            print(json.dumps(info, indent=2))
+            print(json.dumps(controller.status(), indent=2))
         except Exception as exc:
             print(f"SELF-TEST FAILED: {exc}", file=sys.stderr)
-            raise SystemExit(1)
-        if not info.get("ok"):
             raise SystemExit(1)
         return
 
@@ -227,14 +203,19 @@ def main() -> None:
             raise SystemExit("--config needs a path")
         config_path = sys.argv[idx + 1]
     config = load_config(config_path)
-    controller = _make_controller(config)
+    controller = ClaudeAppController(
+        CuaClient(binary=config.cua.binary or None),
+        app_name=config.claude.app_name,
+        timeout_sec=config.claude.timeout_sec,
+        poll_sec=config.claude.poll_sec,
+        stable_polls=config.claude.stable_polls,
+        project_name=config.claude.project_name,
+    )
     store = Store(Path(__file__).resolve().parent.parent / "bridge.db")
     bridge = Bridge(config, controller, store)
     token = os.environ[config.bot.token_env]
     log.info(
-        "starting; runtime=%s project=%s allowed users=%s channels=%s demo=%s",
-        config.claude.runtime,
-        config.claude.project_dir or config.claude.project_name or "-",
+        "starting; allowed users=%s channels=%s demo=%s",
         sorted(config.bot.allowed_user_ids),
         sorted(config.bot.allowed_channel_ids),
         bool(config.bot.allow_bot_messages),

@@ -25,13 +25,8 @@ class BotConfig:
 
 @dataclass
 class ClaudeConfig:
-    runtime: str = "api"  # "api" = Claude Code CLI + API key; "ui" = desktop app
     app_name: str = "Claude"
     project_name: str = ""
-    project_dir: str = ""
-    api_key_env: str = "ANTHROPIC_API_KEY"
-    claude_bin: str = "claude"
-    permission_mode: str = "acceptEdits"
     timeout_sec: float = 900
     poll_sec: float = 2.0
     stable_polls: int = 3
@@ -82,10 +77,6 @@ def load_config(path: str | Path | None = None, *, require_token: bool = True) -
             f"there (for example: export {token_env}=... ), or set token_env in config."
         )
 
-    runtime = str(claude_raw.get("runtime") or "api")
-    if runtime not in ("api", "ui"):
-        raise ValueError(f"[claude] runtime must be 'api' or 'ui', got {runtime!r}")
-
     return Config(
         bot=BotConfig(
             token_env=token_env,
@@ -96,13 +87,8 @@ def load_config(path: str | Path | None = None, *, require_token: bool = True) -
             prefix=str(bot_raw.get("prefix") or "!"),
         ),
         claude=ClaudeConfig(
-            runtime=str(claude_raw.get("runtime") or "api"),
             app_name=str(claude_raw.get("app_name") or "Claude"),
             project_name=str(claude_raw.get("project_name") or ""),
-            project_dir=str(claude_raw.get("project_dir") or ""),
-            api_key_env=str(claude_raw.get("api_key_env") or "ANTHROPIC_API_KEY"),
-            claude_bin=str(claude_raw.get("claude_bin") or "claude"),
-            permission_mode=str(claude_raw.get("permission_mode") or "acceptEdits"),
             timeout_sec=float(claude_raw.get("timeout_sec") or 900),
             poll_sec=float(claude_raw.get("poll_sec") or 2),
             stable_polls=int(claude_raw.get("stable_polls") or 3),
