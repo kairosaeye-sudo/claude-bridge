@@ -6,6 +6,21 @@ This is a control surface for the app, not an official Claude API integration. T
 
 This is also **not** Anthropic's official Claude Code Discord plugin. It is a separate app-UI bridge for the Claude desktop app.
 
+## Public repository
+
+This repository is public. You can clone it over HTTPS without a GitHub token:
+
+```sh
+git clone https://github.com/kairosaeye-sudo/claude-bridge.git
+cd claude-bridge
+```
+
+What is committed: the bridge code, tests, the example config, the demo assets, and the installer scripts. What stays local and is not committed: `config.toml`, `bridge.db`, `.venv`, `.env`, and `~/.claude-bridge.env`.
+
+To run your own instance, clone the repo, create your own Discord application/bot, set your own Discord user/channel IDs in `config.toml`, and point `project_name` at a Claude project you own. The Kairos Bridge project name and the example IDs are not a universal configuration. Replace them before you run the bot.
+
+No license file is included. The default is all rights reserved. If you want others to reuse the code, add a license such as MIT.
+
 ## Status
 
 - **29/29 tests pass**, including a clean-clone run.
@@ -68,6 +83,8 @@ The project created in the Claude desktop app is **Kairos Bridge**:
 - Local `config.toml` contains `project_name = "Kairos Bridge"`.
 - `config.toml` is git-ignored; `config.example.toml` is the tracked template.
 
+The Kairos values below are the builder's verified setup, not a config for everyone. Replace `project_name` and the Discord IDs with your own before running the bot.
+
 The bridge matches the project by **window title substring**, not by project ID. If you rename the project or Claude changes the window title, update `project_name`.
 
 Real checks performed:
@@ -106,12 +123,12 @@ If you do not set `binary`, the bridge looks for `cua-driver` on `PATH`, then fa
 ```sh
 cd ~
 git clone https://github.com/kairosaeye-sudo/claude-bridge.git
-cd claude-discord-bridge
+cd claude-bridge
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-The repository is private; use your usual GitHub authentication (`gh repo clone ...` or an SSH key).
+The repository is public. Clone over HTTPS without a token; use SSH if you prefer. If you already cloned it as `claude-discord-bridge`, use that folder name in the commands below.
 
 ### 2. Grant CuaDriver permissions
 
@@ -199,7 +216,7 @@ How to find IDs: enable Discord Developer Mode in Settings → Advanced, then ri
 Without launchd:
 
 ```sh
-cd ~/claude-discord-bridge
+cd ~/claude-bridge
 set -a
 . ~/.claude-bridge.env
 set +a
@@ -228,7 +245,7 @@ In an allowlisted channel or thread:
 To check the Claude side without Discord:
 
 ```sh
-cd ~/claude-discord-bridge
+cd ~/claude-bridge
 .venv/bin/python -m bridge.bot --self-test
 ```
 
@@ -301,7 +318,7 @@ This is why the real test can prove the pin: with `project_name = "Not the Kairo
 The included LaunchAgent runs the bot as your user at login and keeps it running:
 
 ```sh
-cd ~/claude-discord-bridge
+cd ~/claude-bridge
 ./scripts/install-launchd.sh
 ```
 
@@ -323,7 +340,7 @@ launchctl kickstart -k gui/$(id -u)/com.kairos.claude-bridge
 launchctl bootout gui/$(id -u)/com.kairos.claude-bridge
 ```
 
-The plist calls `scripts/run-bridge.sh`, which sources `~/.claude-bridge.env` and requires the token. Edit the plist or paths if your repo location or venv changes. This is a user LaunchAgent, not a system daemon; it runs when you are logged in. Keep the Mac awake if you expect the bridge to work.
+The installer generates the live plist with your actual repo path; the tracked `com.kairos.claude-bridge.plist` is an example. The generated plist calls `scripts/run-bridge.sh`, which sources `~/.claude-bridge.env` and requires the token. If you move the repo, rerun `./scripts/install-launchd.sh`. This is a user LaunchAgent, not a system daemon; it runs when you are logged in. Keep the Mac awake if you expect the bridge to work.
 
 ## Data, privacy, and audit
 
@@ -341,7 +358,7 @@ The plist calls `scripts/run-bridge.sh`, which sources `~/.claude-bridge.env` an
 Run the full suite:
 
 ```sh
-cd ~/claude-discord-bridge
+cd ~/claude-bridge
 scripts/test.sh
 ```
 
@@ -482,9 +499,18 @@ Reasonable next steps:
 - **No bridge shell execution.** The bridge types into Claude; it does not run commands itself.
 - **Discord is untrusted input.** Even allowlisted users or a compromised account can paste text designed to make Claude act. Claude's own tool approvals are the backstop. Do not use this bridge as a substitute for reviewing what Claude is asked to do.
 - **Powerful local permissions.** Accessibility + Screen Recording are broad. Grant them only on a Mac you control and only for a build you trust. The bridge can read/control the app UI, not arbitrary system commands by itself.
-- **Secrets.** Keep `~/.claude-bridge.env` at mode `600`, keep the repo private if it contains local config, and never commit tokens or `bridge.db`. Reset any leaked Discord token immediately.
+- **Secrets.** Keep `~/.claude-bridge.env` at mode `600`. This repo is public, but `config.toml`, `bridge.db`, `.venv`, and `.env` are not committed. Never commit tokens or `bridge.db`. Reset any leaked Discord token immediately.
 - **No password handling.** The bridge never asks for or stores your macOS login password. Do not paste it into Discord or a prompt.
 - **Audit trail.** Jobs/messages are written to `bridge.db`; treat that file as sensitive and delete/rotate it when appropriate.
+
+### Public repository safety
+
+- This repo is public. Anyone can read and clone it.
+- Committed: source, tests, example config, demo assets, and installer scripts.
+- Not committed: `config.toml`, `bridge.db`, `.venv`, `.env`, and `~/.claude-bridge.env`.
+- Do not add a real Discord token, client ID, or your user/channel IDs to the repo.
+- If you fork it, replace the example project name and allowlist with your own. The Kairos Bridge project name and IDs are not a universal config.
+- Add a license if you want others to reuse the code. Without a license file, the default is all rights reserved.
 
 ## File layout
 
@@ -510,6 +536,7 @@ scripts/
 demo/
   bridge-demo.mp4
   claude-automation-one-pager.html/.png/.pdf
+com.kairos.claude-bridge.plist  example only; install-launchd generates the live plist
 config.example.toml   tracked template
 config.toml           local, git-ignored
 bridge.db             local audit DB, git-ignored
